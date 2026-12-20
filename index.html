@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#090d16" />
+  <!-- 외부 웹 호스팅(GitHub Pages / Netlify 등) 시 같은 폴더에 icon.png(512x512 권장)를 두면 홈 화면 아이콘으로 자동 적용됩니다 -->
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon.png" />
+  <title>맨몸운동 난이도 &amp; 로드맵 워크스페이스</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', '"Pretendard"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- D3.js CDN (난이도 분포 시각화) -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* 가로 스크롤바 숨김 유틸리티 (필터 칩 / 하이라이트 카드용) */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 부드러운 모달/드로어 전환 */
+    .fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#090d16] dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200 selection:bg-indigo-500/30">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/85 dark:bg-[#090d16]/85 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-3.5 sm:px-6 py-3 flex items-center justify-between gap-2">
+      <!-- 브랜드 로고 & 타이틀 -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="brand-icon-btn" type="button" title="클릭하여 아이콘·색상 변경" class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 via-indigo-500 to-rose-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0 hover:scale-105 active:scale-95 transition cursor-pointer">
+          <span id="brand-icon-svg" class="flex items-center justify-center"></span>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">맨몸운동 워크스페이스</h1>
+            <span id="elapsed-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20 shrink-0"></span>
+          </div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">0.5~11단계 통합 로드맵 (59종+)</p>
+            <span id="sync-badge" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>자동 저장됨
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측 액션 버튼 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-copy-summary" type="button" title="현재 현황 텍스트 복사" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
+        <button id="btn-backup-modal" type="button" title="아이콘 · 공유 · 백업 설정" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+        </button>
+        <button id="btn-theme-toggle" type="button" title="라이트/다크 모드 전환" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 pb-20">
+
+    <!-- 1. 상단 통계 요약 카드 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 shadow-sm">
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">전체 등록 동작</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-total" class="text-2xl font-extrabold tracking-tight">0</span>
+          <span class="text-xs text-slate-400">개</span>
+        </div>
+        <div class="mt-2 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div id="stat-progress-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 shadow-sm">
+        <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">달성 완료</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-done" class="text-2xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400">0</span>
+          <span id="stat-done-pct" class="text-xs font-semibold text-slate-400">0%</span>
+        </div>
+        <p id="stat-max-done" class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">최고 달성: -</p>
+      </div>
+
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 shadow-sm">
+        <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">진행중 (입문·연습)</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-progress" class="text-2xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400">0</span>
+          <span class="text-xs text-slate-400">개</span>
+        </div>
+        <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">핵심: 턱 플란체 5~10초</p>
+      </div>
+
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 shadow-sm">
+        <div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">주요 도전 목표</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-target" class="text-2xl font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400">0</span>
+          <span class="text-xs text-slate-400">개</span>
+        </div>
+        <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">추천: 어드밴스드 턱 FL</p>
+      </div>
+    </section>
+
+    <!-- 2. 최상위 NEW 6종 퀵 하이라이트 -->
+    <section class="rounded-2xl bg-gradient-to-br from-rose-500/10 via-indigo-500/10 to-sky-500/10 border border-indigo-500/20 p-3.5 sm:p-4">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0">EXTREME 6종</span>
+          <h2 class="text-xs sm:text-sm font-bold truncate">초고난도 비교 스펙트럼 (7.5~11단계)</h2>
+        </div>
+        <button id="btn-filter-new6" type="button" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 hover:underline shrink-0 cursor-pointer">표에서 모아보기 →</button>
+      </div>
+      <div id="new6-cards" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+    </section>
+
+    <!-- 3. 뷰 전환 탭 & 필터 / 검색 컨트롤 -->
+    <section class="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 p-3.5 sm:p-4 space-y-3 shadow-sm">
+      <!-- 상단 행: 뷰 탭 + 동작 추가 버튼 -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 w-full sm:w-auto">
+          <button type="button" data-view="table" class="view-tab flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer">난이도 표</button>
+          <button type="button" data-view="tier" class="view-tab flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer">티어 보드</button>
+          <button type="button" data-view="chart" class="view-tab flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer">분포 그래프</button>
+        </div>
+
+        <button id="btn-open-add-modal" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14"/></svg>
+          커스텀 동작 추가
+        </button>
+      </div>
+
+      <!-- 검색 & 셀렉트 필터 -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div class="sm:col-span-6 relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+          <input id="search-input" type="text" placeholder="동작명, 영문명, 메모 검색 (예: 플란체, 말티즈)..." class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-xs sm:text-sm outline-none transition" />
+        </div>
+        <div class="grid grid-cols-2 sm:col-span-6 gap-2">
+          <select id="status-filter" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-indigo-500 text-xs font-semibold outline-none cursor-pointer">
+            <option value="all">상태: 전체</option>
+            <option value="done">✅ 달성 완료</option>
+            <option value="progress">🔥 진행중</option>
+            <option value="target">🎯 도전 목표</option>
+            <option value="todo">⬜ 미도전</option>
+          </select>
+          <select id="sort-select" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-indigo-500 text-xs font-semibold outline-none cursor-pointer">
+            <option value="level_asc">정렬: 쉬운 순 ↑</option>
+            <option value="level_desc">정렬: 어려운 순 ↓</option>
+            <option value="status">정렬: 상태별</option>
+            <option value="name">정렬: 이름순</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 카테고리 & 특별 필터 칩 -->
+      <div id="category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+    </section>
+
+    <!-- 4. 메인 콘텐츠 영역 -->
+    <!-- 4-A. 표 / 모바일 카드 뷰 -->
+    <section id="view-table" class="space-y-2.5">
+      <div class="flex items-center justify-between px-1">
+        <p id="result-count" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0개 표시 중</p>
+        <p class="text-[11px] text-slate-400">카드를 눌러 상세 정보 · 기록 메모 입력</p>
+      </div>
+
+      <!-- 모바일 카드 리스트 (< md) -->
+      <div id="mobile-card-list" class="md:hidden space-y-2.5"></div>
+
+      <!-- 데스크톱/태블릿 테이블 (>= md) -->
+      <div class="hidden md:block rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <th class="py-3 px-4 w-24">난이도</th>
+                <th class="py-3 px-4">동작명</th>
+                <th class="py-3 px-3 w-24">계열</th>
+                <th class="py-3 px-4">핵심 특징 / 내 기록</th>
+                <th class="py-3 px-4 w-36 text-right">상태</th>
+              </tr>
+            </thead>
+            <tbody id="desktop-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 빈 검색 결과 -->
+      <div id="empty-state" class="hidden rounded-2xl bg-white dark:bg-[#111827] border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+        <p class="text-sm font-bold text-slate-600 dark:text-slate-300">조건에 맞는 동작이 없습니다.</p>
+        <button id="btn-reset-filters" type="button" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">필터 초기화</button>
+      </div>
+    </section>
+
+    <!-- 4-B. 티어 보드 뷰 -->
+    <section id="view-tier" class="hidden space-y-3.5"></section>
+
+    <!-- 4-C. 분포 그래프 & 계열별 달성률 뷰 -->
+    <section id="view-chart" class="hidden space-y-4">
+      <div class="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-extrabold">난이도 스펙트럼 분포 (0.5 ~ 11단계)</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">점을 클릭하면 동작 상세 정보로 이동합니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>달성</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>진행중</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>목표</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>NEW 6종</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>5단계↓ 15종</span>
+          </div>
+        </div>
+        <div id="d3-chart-wrap" class="w-full overflow-hidden"></div>
+      </div>
+
+      <div class="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 p-4 sm:p-5 shadow-sm">
+        <h3 class="text-sm font-extrabold mb-3.5">계열별 달성 현황</h3>
+        <div id="category-stats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- 하단 안전 안내 -->
+    <footer class="rounded-2xl bg-amber-500/10 border border-amber-500/20 p-3.5 text-[11px] sm:text-xs text-amber-800 dark:text-amber-200/90 leading-relaxed">
+      <strong>안전 가이드:</strong> 4단계 이상의 편 팔 스태틱(플란체·백 레버·프론트 레버)과 8단계 이상의 최상위 동작(아이언 크로스·말티즈·SAT·투 핑거)은 근육보다 손목·팔꿈치 안쪽·이두건에 큰 하중이 실립니다. 충분한 워밍업과 점진적 진행을 지키고, 관절이나 힘줄에 찌릿한 통증이 느껴지면 즉시 중단하세요.
+    </footer>
+  </main>
+
+  <!-- 상세 정보 & 기록 메모 드로어/모달 -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center sm:p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#111827] border-t sm:border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 fade-in">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap mb-1">
+            <span id="detail-level-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"></span>
+            <span id="detail-cat-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
+            <span id="detail-tag-badge" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full"></span>
+          </div>
+          <h3 id="detail-title" class="text-lg font-extrabold leading-snug"></h3>
+        </div>
+        <button id="btn-close-detail" type="button" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 상태 변경 버튼 그룹 -->
+      <div class="space-y-1.5">
+        <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400">현재 진행 상태</label>
+        <div id="detail-status-btns" class="grid grid-cols-4 gap-1.5"></div>
+      </div>
+
+      <!-- 설명 / 선행조건 / 주의사항 -->
+      <div class="space-y-2.5 text-xs leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <p class="font-bold text-slate-700 dark:text-slate-200 mb-1">동작 핵심 &amp; 원리</p>
+          <p id="detail-desc" class="text-slate-600 dark:text-slate-300"></p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/60 dark:border-indigo-500/20">
+            <p class="font-bold text-indigo-700 dark:text-indigo-300 mb-1">권장 선행 조건</p>
+            <p id="detail-prereq" class="text-slate-600 dark:text-slate-300"></p>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/60 dark:border-rose-500/20">
+            <p class="font-bold text-rose-700 dark:text-rose-300 mb-1">부상 주의 포인트</p>
+            <p id="detail-caution" class="text-slate-600 dark:text-slate-300"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 개인 기록 및 메모 입력 -->
+      <div class="space-y-2.5 pt-1 border-t border-slate-200 dark:border-slate-800">
+        <div>
+          <label for="detail-record-input" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">최고 기록 (예: 3초, 5회, 패럴렛 바)</label>
+          <input id="detail-record-input" type="text" placeholder="내 최고 기록을 입력하세요..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs sm:text-sm outline-none" />
+        </div>
+        <div>
+          <label for="detail-memo-input" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">훈련 메모 / 피드백</label>
+          <textarea id="detail-memo-input" rows="3" placeholder="자세 체크 포인트나 느낌을 기록해 두세요..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs sm:text-sm outline-none resize-none"></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btn-delete-custom" type="button" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer">동작 삭제</button>
+        <button id="btn-save-detail" type="button" class="ml-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/20 cursor-pointer">저장하고 닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 커스텀 동작 추가 모달 -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">새 맨몸운동 동작 추가</h3>
+        <button id="btn-close-add" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="add-move-form" class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">동작 이름 *</label>
+          <input id="add-name" required type="text" placeholder="예: 만나 (Manna), 빅토리안 크로스" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">난이도 (0.5 ~ 12)</label>
+            <input id="add-level" required type="number" step="0.1" min="0.5" max="12" value="5.0" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">계열</label>
+            <select id="add-category" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-semibold outline-none">
+              <option value="당기기">당기기</option>
+              <option value="밀기">밀기</option>
+              <option value="복합">복합</option>
+              <option value="코어">코어</option>
+              <option value="하체">하체</option>
+              <option value="밸런스">밸런스</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">초기 상태</label>
+          <select id="add-status" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-semibold outline-none">
+            <option value="todo">미도전</option>
+            <option value="target">도전 목표</option>
+            <option value="progress">진행중</option>
+            <option value="done">달성 완료</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">핵심 설명 (선택)</label>
+          <textarea id="add-desc" rows="2" placeholder="동작 특징이나 목표 기준을 적어주세요." class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm outline-none resize-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-add" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold cursor-pointer">취소</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">추가하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 아이콘 설정 · GitHub 공유 · 백업/복원 모달 -->
+  <div id="backup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">아이콘 · GitHub 공유 · 백업</h3>
+        <button id="btn-close-backup" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 워크스페이스 아이콘 & 컬러 변경 -->
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-3">
+        <p class="text-xs font-bold text-slate-700 dark:text-slate-200">워크스페이스 아이콘 &amp; 컬러</p>
+        <div id="icon-picker-grid" class="grid grid-cols-6 gap-2"></div>
+        <div id="gradient-picker-grid" class="flex items-center gap-2.5 pt-0.5"></div>
+      </div>
+
+      <!-- GitHub Pages 공유 & 홈 화면 추가 가이드 -->
+      <div class="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/25 space-y-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+        <p class="font-bold text-indigo-700 dark:text-indigo-300">GitHub Pages로 공유 &amp; 홈 화면 앱 만들기</p>
+        <ol class="list-decimal list-inside space-y-1 text-[11px]">
+          <li>GitHub 새 저장소(Public)를 만들고 이 파일을 <code>index.html</code> 이름으로 업로드합니다.</li>
+          <li>저장소 <strong>Settings → Pages → Branch: main</strong> 저장 시 1~2분 뒤 무료 공유 URL이 생깁니다.</li>
+          <li>같은 폴더에 정사각형 이미지(<code>icon.png</code>)를 넣으면 홈 화면 아이콘으로 자동 표시됩니다.</li>
+          <li>접속한 사람마다 자기 브라우저에 진행 상황이 독립 저장되므로 친구들과 편하게 공유할 수 있습니다.</li>
+        </ol>
+      </div>
+
+      <!-- 백업 / 복원 / 초기화 -->
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-json" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:opacity-90 transition cursor-pointer">JSON 백업 저장</button>
+          <label class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-center cursor-pointer transition">
+            JSON 백업 불러오기
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+        <button id="btn-reset-all" type="button" class="w-full px-3.5 py-2 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-[11px] font-bold transition cursor-pointer">기본 데이터로 초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 확인 모달 (confirm() 대체) -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 fade-in">
+      <h4 id="confirm-title" class="text-sm font-extrabold">확인</h4>
+      <p id="confirm-message" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold cursor-pointer">취소</button>
+        <button id="btn-confirm-ok" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 transition-all duration-300 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold shadow-xl whitespace-nowrap"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // 1. 초기 59종 맨몸운동 데이터 (기존 1~8단계 + NEW 6종 + 5단계↓ 15종)
+      // =========================================================
+      const STORAGE_KEY = 'calisthenics_roadmap_v3';
+
+      const INITIAL_MOVES = [
+        // --- 기초 ~ 3단계 ---
+        { id: 'base_routine', name: '기본 루틴 (풀업10·친업15·푸쉬업25·플랭크80초+)', level: 0.5, range: '0~1', category: '복합', status: 'done', desc: '상체 다관절 당기기·밀기와 코어 지구력의 기초 베이스 루틴입니다.', prereq: '기본 체력', caution: '반동 줄이고 전 가동범위 유지', record: '루틴 소화 중', memo: '' },
+        { id: 'pullup_15', name: '턱걸이(풀업) 15개', level: 0.8, range: '0.5~1', category: '당기기', status: 'done', desc: '머슬업·아처 풀업·레버 계열로 넘어가기 위한 수직 당기기 기준점입니다.', prereq: '정자세 풀업 10개+', caution: '어깨 으쓱임 방지, 견갑 하강 유지', record: '15회', memo: '' },
+        { id: 'tuck_lsit', name: '턱 L-싯 (Tuck L-Sit)', level: 0.8, range: '0.5~1', category: '코어', status: 'done', desc: '딥스 바나 바닥에서 상체를 수직으로 세우고 무릎을 접어 버팁니다.', prereq: '딥스 지지 30초', caution: '어깨가 귀로 올라가지 않게 강하게 누르기', record: '', memo: '' },
+        { id: 'lsit', name: 'L-싯 (L-Sit)', level: 1.0, range: '1', category: '코어', status: 'done', desc: '무릎을 곧게 펴고 다리를 지면과 수평(90도)으로 들어 15~20초 유지합니다.', prereq: '턱 L-싯 20초, 햄스트링 유연성', caution: '허리 말림 과도 방지 및 견갑 하강', record: '', memo: '' },
+        { id: 'frog_stand', name: '프로그 스탠드 (Frog Stand)', level: 1.5, range: '1~2', category: '밸런스', status: 'done', desc: '무릎을 팔꿈치·삼두에 얹어 손목 하중과 전방 중심 이동 감각을 익힙니다.', prereq: '손목 워밍업, 푸쉬업 20개', caution: '손가락 끝으로 바닥을 움켜쥐어 브레이크 제어', record: '', memo: '' },
+        { id: 'skin_the_cat', name: '스킨 더 캣 (Skin the Cat)', level: 1.8, range: '1.5~2', category: '당기기', status: 'todo', tag: 'new5', desc: '철봉/링에 매달려 다리를 팔 사이로 통과시켜 뒤로 완전히 회전하는 동작입니다.', prereq: '행잉 30초, 어깨 신전 가동성', caution: '어깨 앞쪽이 뻐근하면 각도를 천천히 늘리기', record: '', memo: '' },
+        { id: 'hanging_leg_raise', name: '행잉 레그 레이즈 / 토즈 투 바', level: 1.8, range: '1.5~2', category: '코어', status: 'todo', tag: 'new5', desc: '반동 없이 다리를 펴고 발끝을 철봉까지 들어 올리는 압축 코어 기술입니다.', prereq: '행잉 니 레이즈 15개', caution: '스윙 반동 최소화, 골반 말아 올리기 집중', record: '', memo: '' },
+        { id: 'elbow_lever', name: '엘보 레버 (Elbow Lever)', level: 1.8, range: '1.5~2', category: '밸런스', status: 'done', desc: '팔꿈치를 복부·골반에 받침점으로 대고 몸을 수평으로 띄우는 밸런스 기술입니다. (플란체와 별개)', prereq: '손목 유연성, 코어 긴장', caution: '손목 과신전 주의, 손가락 바깥쪽 회전 활용', record: '가능', memo: '' },
+        { id: 'wall_handstand', name: '벽 물구나무 버티기 (45~60초)', level: 1.8, range: '1.5~2', category: '밀기', status: 'done', desc: '벽에 기대어 어깨 지지력과 일자 정렬(할로우 바디)을 익히는 수직 밀기 기초입니다.', prereq: '파이크 홀드 30초', caution: '허리 꺾임 방지, 손바닥 전체와 손가락 분산 지지', record: '상위 동작 가능', memo: '' },
+        { id: 'lsit_pullup', name: 'L-싯 풀업 (L-Sit Pull-Up)', level: 2.0, range: '2', category: '당기기', status: 'todo', tag: 'new5', desc: '다리를 90도로 편 L-싯 자세를 유지한 채 수행하는 고강도 풀업입니다.', prereq: '풀업 12개, L-싯 15초', caution: '올라갈 때 다리가 처지지 않게 복근·장요근 고정', record: '', memo: '' },
+        { id: 'archer_pullup', name: '아처 풀업 (Archer Pull-Up)', level: 2.0, range: '2', category: '당기기', status: 'done', desc: '한쪽 팔을 옆으로 펴 보조하고 반대쪽 팔에 체중 70~80%를 실어 당기는 편측 기본기입니다.', prereq: '와이드 풀업 12개', caution: '좌우 동일 횟수 수행으로 비대칭 방지', record: '가능', memo: '' },
+        { id: 'planche_lean', name: '플란체 린 (Planche Lean)', level: 2.2, range: '1.5~2.5', category: '밀기', status: 'progress', desc: '발을 바닥에 두고 팔꿈치 락아웃 + 견갑 전인 상태로 어깨를 손목 앞으로 기울입니다.', prereq: '견갑 푸시업, 손목 스트레칭', caution: '팔꿈치가 1mm도 굽지 않게 유지, 이두건 통증 체크', record: '', memo: '최대 경사각 10~15초 x 3세트' },
+        { id: 'muscleup_prep', name: '체스트 투 바 · 스트레이트 바 딥스 · 네거티브 머슬업', level: 2.2, range: '1.5~2.5', category: '복합', status: 'done', desc: '슬로우 머슬업 전환 구간을 뚫기 위한 높은 당김·깊은 딥스·천천히 내리기 보강입니다.', prereq: '풀업 12개, 딥스 15개', caution: '네거티브 하강 시 어깨 앞쪽 찍힘 주의', record: '', memo: '' },
+        { id: 'pistol_squat', name: '피스톨 스쿼트 (Pistol Squat)', level: 2.3, range: '2~2.5', category: '하체', status: 'todo', tag: 'new5', desc: '한 다리를 앞으로 곧게 뻗고 반대쪽 다리 하나로 완전히 앉았다 일어나는 하체 기술입니다.', prereq: '발목 가동성, 불가리안 스플릿 스쿼트', caution: '무릎 안쪽 쏠림 방지, 발뒤꿈치 들림 주의', record: '', memo: '' },
+        { id: 'typewriter_pullup', name: '타입라이터 풀업 (Typewriter Pull-Up)', level: 2.7, range: '2.5~3', category: '당기기', status: 'todo', tag: 'new5', desc: '턱을 바 위에 걸친 높이에서 좌우로 수평 이동하는 아처 풀업 상위 응용입니다.', prereq: '아처 풀업 양쪽 5개+', caution: '이동 시 턱이 바 아래로 떨어지지 않게 상단 유지', record: '', memo: '' },
+        { id: 'tuck_back_lever', name: '턱 백 레버 (Tuck Back Lever)', level: 2.7, range: '2.5~3', category: '당기기', status: 'todo', tag: 'new5', desc: '스킨 더 캣 상태에서 무릎을 접어 등을 천장 쪽으로 수평 유지하는 편 팔 정적 입문입니다.', prereq: '스킨 더 캣 5회', caution: '이두근 힘줄에 강한 장력 발생 → 점진적 적응 필수', record: '', memo: '' },
+        { id: 'superman_pushup', name: '슈퍼맨 푸시업 (Superman Push-Up)', level: 2.8, range: '2.5~3', category: '밀기', status: 'todo', tag: 'new5', desc: '폭발적으로 밀어 올려 공중에서 양팔과 다리를 동시에 뻗고 착지하는 플라이오메트릭입니다.', prereq: '박수 푸시업 10개+', caution: '손목 충격 주의, 매트나 탄성 바닥 권장', record: '', memo: '' },
+        { id: 'one_arm_pushup_wide', name: '한 팔 푸쉬업 (다리 벌림 · 회전 허용)', level: 2.8, range: '2.5~3', category: '밀기', status: 'done', desc: '다리를 넓게 벌리고 몸통 회전을 일부 허용해 수행하는 한 팔 밀기 입문 버전입니다.', prereq: '다이아몬드 푸시업 20개, 아처 푸시업', caution: '어깨가 귀 쪽으로 들리지 않게 팔꿈치 각도 조절', record: '가능', memo: '' },
+        { id: 'pppu', name: '슈도 플란체 푸시업 (PPPU)', level: 3.0, range: '2.5~3.5', category: '밀기', status: 'todo', tag: 'new5', desc: '손을 골반 쪽으로 내리고 어깨를 앞으로 기울인 플란체 린 각도를 유지하며 미는 최강 보조 운동입니다.', prereq: '플란체 린 15초', caution: '내려갈 때 어깨가 뒤로 빠지지 않게 각도 고정', record: '', memo: '' },
+        { id: 'russian_dips', name: '러시안 딥스 (Russian Dips)', level: 3.0, range: '2.5~3.5', category: '복합', status: 'todo', tag: 'new5', desc: '평행봉에서 팔꿈치를 봉에 댔다가 앞으로 밀며 올라오는 머슬업 전환 특화 딥스입니다.', prereq: '딥스 15개+', caution: '팔꿈치 뒤쪽 쓸림과 어깨 과신전 주의', record: '', memo: '' },
+        { id: 'muscle_up_kip', name: '일반 머슬업 (오버핸드 · 반동)', level: 3.0, range: '2.5~3.5', category: '복합', status: 'done', desc: '스윙이나 무릎 치기(키핑) 반동으로 전환 구간을 빠르게 넘어가는 기본 머슬업입니다.', prereq: '폭발적 풀업 12개+, 스트레이트 바 딥스', caution: '치킨윙(한쪽 팔 먼저 넘기기) 습관 방지', record: '가능', memo: '' },
+        { id: 'wall_hspu', name: '벽 물구나무 푸시업 (Wall HSPU)', level: 3.0, range: '3', category: '밀기', status: 'done', desc: '벽에 발을 댄 상태로 머리가 바닥(또는 패럴렛)에 닿을 때까지 내렸다 미는 수직 프레스입니다.', prereq: '벽 물구나무 45초, 파이크 푸시업 12개', caution: '삼각형(양손-머리) 궤적 유지, 목 꺾임 방지', record: '가능', memo: '' },
+
+        // --- 3.2 ~ 5단계 ---
+        { id: 'korean_dips', name: '코리안 딥스 (Korean Dips)', level: 3.2, range: '3~3.5', category: '밀기', status: 'todo', tag: 'new5', desc: '철봉을 등 뒤에 두고 엉덩이 뒤쪽에서 바를 밀어 올리는 고신전 딥스입니다.', prereq: '스트레이트 바 딥스 15개, 어깨 신전 유연성', caution: '어깨 전면·이두건 압박 크므로 얕은 깊이부터 시작', record: '', memo: '' },
+        { id: 'band_tuck_planche', name: '밴드 보조 턱 플란체', level: 3.3, range: '3~3.5', category: '밀기', status: 'progress', desc: '탄력 밴드를 골반에 걸어 5~8초 이상 완벽한 락아웃과 등 말기 버티기 시간(TUT)을 누적합니다.', prereq: '플란체 린 15초', caution: '팔꿈치 굽힘 없이 전면 삼각근·전거근 자극 집중', record: '', memo: '' },
+        { id: 'dragon_flag', name: '드래곤 플래그 (Dragon Flag)', level: 3.5, range: '3~4', category: '코어', status: 'todo', tag: 'new5', desc: '벤치나 기둥을 잡고 등 상부만 댄 채 몸 전체를 일직선으로 뻗어 버티고 오르내립니다.', prereq: '할로우 바디 60초, 네거티브 드래곤 플래그', caution: '허리가 아치로 꺾이면 즉시 중단, 목에 하중 싣지 않기', record: '', memo: '' },
+        { id: 'free_handstand', name: '자유 물구나무 버티기 (10초+)', level: 3.5, range: '3~4', category: '밸런스', status: 'target', desc: '벽 없이 손가락 끝 압력과 손바닥 제어만으로 10초 이상 공중에 멈추는 기술입니다.', prereq: '벽 물구나무 60초, 토 탭 연습', caution: '넘어질 때 안전하게 옆으로 내리는 베일아웃 숙지', record: '', memo: '토 탭(Toe Tap) 매일 10분' },
+        { id: 'tuck_fl', name: '턱 프론트 레버 (Tuck Front Lever)', level: 3.8, range: '3.5~4', category: '당기기', status: 'done', desc: '팔을 완전히 편 채 무릎을 가슴으로 모으고 등과 골반을 지면과 수평으로 유지합니다.', prereq: '풀업 15개, 할로우 바디', caution: '팔꿈치 굽힘 방지, 광배근 하강 고정', record: '가능', memo: '' },
+        { id: 'mixed_mu_switch', name: '믹스드 그립 머슬업 (반동 + 공중 전환)', level: 3.8, range: '3.5~4', category: '복합', status: 'done', desc: '한쪽 친업·한쪽 오버핸드로 당긴 뒤 공중에서 친업 손을 오버핸드로 바꿔 잡아 넘깁니다.', prereq: '일반 머슬업', caution: '그립 전환 타이밍 놓침 및 미끄럼 주의', record: '유지형 성공', memo: '' },
+        { id: 'nordic_curl', name: '노르딕 햄스트링 컬 (Nordic Curl)', level: 4.0, range: '3.5~4.5', category: '하체', status: 'todo', tag: 'new5', desc: '발목을 고정하고 무릎을 꿇은 채 햄스트링 힘만으로 상체를 천천히 내렸다 끌어올립니다.', prereq: '싱글 레그 힙 브릿지, 햄스트링 기초', caution: '쥐(경련)나 허벅지 뒤 당김 주의, 네거티브부터 진행', record: '', memo: '' },
+        { id: 'chinup_mu_switch', name: '친업 그립 머슬업 (반동 + 공중 전환)', level: 4.0, range: '3.5~4.5', category: '복합', status: 'todo', desc: '친업 그립으로 높게 당긴 뒤 바 위에서 손을 살짝 떼어 오버핸드로 전환해 통과합니다.', prereq: '일반 머슬업, 높은 친업', caution: '전환 시 미끄럼·손목 꺾임 주의', record: '', memo: '' },
+        { id: 'one_arm_pushup_strict', name: '한 팔 푸쉬업 (다리 모음 · 수평 스트릭트)', level: 4.0, range: '3.5~4.5', category: '밀기', status: 'target', desc: '발 간격을 좁히고 어깨와 골반이 열리지 않게 지면과 수평을 유지하며 미는 정자세입니다.', prereq: '다리 벌린 한 팔 푸쉬업, 강한 항회전 코어', caution: '어깨 전면 과부하 방지, 발 간격을 점진적으로 좁히기', record: '', memo: '플랭크 한 손 떼기 변형 병행' },
+        { id: 'tuck_planche', name: '턱 플란체 (Tuck Planche)', level: 4.0, range: '4', category: '밀기', status: 'progress', desc: '팔꿈치 180도 락아웃 + 견갑 전인 + 골반 후방경사로 무릎을 띄워 수평 유지합니다.', prereq: '플란체 린 15초, 프로그 스탠드', caution: '팔꿈치 안쪽·손목 찌릿함 시 즉시 중단 (패럴렛 바 유리)', record: '1초 진입 (삼각근 자극)', memo: '1~2초 클러스터 세트 + GTG' },
+        { id: 'full_back_lever', name: '풀 백 레버 (Full Back Lever)', level: 4.2, range: '4~4.5', category: '당기기', status: 'todo', tag: 'new5', desc: '두 다리를 완전히 모으고 펴서 등을 천장 쪽으로 수평 유지하는 편 팔 정적 기술입니다.', prereq: '턱·어드밴스드·스트래들 백 레버', caution: '팔꿈치 이두건 파열 위험 구간 → 턱 단계 충분히 누적 후 진입', record: '', memo: '' },
+        { id: 'adv_tuck_fl', name: '어드밴스드 턱 프론트 레버', level: 4.3, range: '4~4.5', category: '당기기', status: 'target', desc: '무릎을 가슴에서 떼어 허벅지와 몸통 각도를 90도로 벌리고 등을 평평하게 유지합니다.', prereq: '턱 프론트 레버 15초+', caution: '허리 처짐·팔꿈치 굽힘 방지, 무릎 2~3cm씩 점진 확장', record: '', memo: '메인 추천 타깃: 3~5초 홀딩' },
+        { id: 'mixed_mu_keep', name: '믹스드 그립 머슬업 (그립 유지 + 반동)', level: 4.5, range: '4~5', category: '복합', status: 'done', desc: '손을 바꾸지 않고 한쪽 친업·한쪽 오버핸드 그립 그대로 바 위 딥스까지 통과합니다.', prereq: '일반 머슬업, 언더핸드 손목 유연성', caution: '비대칭 회전 부하 → 반드시 양쪽 그립 번갈아 연습', record: '왼손 친업·오른손 오버 성공', memo: '반대쪽(오른손 친업) 밸런스 테스트 예정' },
+        { id: 'vsit', name: 'V-싯 (V-Sit)', level: 4.5, range: '4~5', category: '코어', status: 'todo', desc: 'L-싯에서 골반을 더 강하게 접어 다리를 45도 이상 높게 들어 올리는 압축 기술입니다.', prereq: 'L-싯 25초+, 높은 파이크 유연성', caution: '삼두·어깨 뒤 신전 부담과 대퇴직근 경련 주의', record: '', memo: '' },
+        { id: 'tuck_press_hs', name: '턱 프레스 투 핸드스탠드', level: 4.7, range: '4.5~5', category: '코어', status: 'todo', tag: 'new5', desc: '점프 반동 없이 팔을 편 채 엉덩이를 어깨 위로 천천히 말아 올려 물구나무로 진입합니다.', prereq: '자유 물구나무 15초, 파이크 유연성', caution: '손목 전방 하중과 어깨 전인 제어 필수', record: '', memo: '' },
+        { id: 'adv_tuck_planche', name: '어드밴스드 턱 플란체', level: 4.8, range: '4.5~5', category: '밀기', status: 'todo', tag: 'new5', desc: '턱 플란체에서 무릎을 뒤로 열어 허벅지와 몸통을 90도로 만들고 등을 평평하게 폅니다.', prereq: '턱 플란체 완벽한 폼 15초+', caution: '전면 삼각근·이두건 하중 급증 → 각도 미세 확장', record: '', memo: '' },
+        { id: 'false_grip_slow_mu', name: '펄스 그립 슬로우(무반동) 머슬업', level: 4.8, range: '4.5~5', category: '복합', status: 'todo', desc: '손목을 바 위에 감는 펄스 그립으로 반동 없이 천천히 전환해 올라갑니다. (링이 유리)', prereq: '펄스 그립 행잉, 높은 풀업, 딥스', caution: '전환 시 팔꿈치 내측·손목 압박 주의', record: '', memo: '' },
+        { id: 'chinup_mu_keep_kip', name: '친업(리버스) 그립 머슬업 (그립 유지 + 반동)', level: 5.0, range: '4.5~5.5', category: '복합', status: 'todo', desc: '손을 떼지 않고 언더핸드 그립 그대로 전환해 리버스 딥스까지 통과하는 고유연성 기술입니다.', prereq: '낮은 바 리버스 딥스 가동성 확인', caution: '손목 인대·원위 이두건 부하 매우 높음', record: '', memo: '' },
+        { id: 'free_hspu', name: '자유 물구나무 푸시업 (Freestanding HSPU)', level: 5.0, range: '5', category: '밀기', status: 'target', desc: '벽 없이 자유 물구나무 균형을 유지한 채 내려갔다가 수직으로 밀어 올립니다.', prereq: '벽 HSPU 8개+, 자유 물구나무 20초+', caution: '하강 시 어깨가 손목 앞으로 이동하는 궤적 제어', record: '', memo: '' },
+
+        // --- 5 ~ 6단계 ---
+        { id: 'mixed_mu_slow', name: '믹스드 그립 머슬업 (그립 유지 + 슬로우)', level: 5.3, range: '5~5.5', category: '복합', status: 'todo', desc: '반동 없이 비대칭 믹스드 그립을 유지한 채 천천히 전환 구간을 뚫고 올라갑니다.', prereq: '펄스 그립 슬로우 머슬업, 양쪽 믹스드 반동', caution: '언더핸드 쪽 팔꿈치·어깨 비대칭 토크 주의', record: '', memo: '' },
+        { id: 'straddle_fl', name: '원 레그 / 스트래들 프론트 레버', level: 5.3, range: '5~5.5', category: '당기기', status: 'todo', desc: '한 다리를 펴거나 양다리를 넓게 벌려 풀 프론트 레버 직전 지렛대를 적응하는 단계입니다.', prereq: '어드밴스드 턱 FL 10초+', caution: '골반이 처지지 않도록 둔근·광배근 최대 수축', record: '', memo: '' },
+        { id: 'oap_neg', name: '네거티브 / 보조 한 팔 턱걸이', level: 5.5, range: '5~6', category: '당기기', status: 'todo', desc: '밴드·손목 잡기 보조 후 한 팔로 버티며 5초 이상 천천히 내려오는 편측 당기기 핵심 훈련입니다.', prereq: '중량 턱걸이 +40% 이상, 아처 풀업 8개+', caution: '팔꿈치 안쪽(골프 엘보) 건염 빈발 → 주 2회 이내 제한', record: '', memo: '' },
+        { id: 'human_flag', name: '휴먼 플래그 (Human Flag / 인간 깃발)', level: 5.5, range: '5~6', category: '복합', status: 'target', desc: '수직 기둥을 잡고 위 팔 당기기·아래 팔 밀기로 몸 전체를 지면과 평행하게 버팁니다.', prereq: '벽 HSPU, 턱 FL, 강한 복사근', caution: '아래쪽 어깨 회전근개·팔꿈치 락아웃 안정성 확보', record: '', memo: '' },
+        { id: 'strict_slow_mu', name: '일반 그립(오버핸드) 스트릭트/슬로우 머슬업', level: 5.8, range: '5.5~6', category: '복합', status: 'todo', desc: '일반 그립으로 반동 없이 명치 근처까지 당겨 손목 각도를 전환하는 정석 무반동 머슬업입니다.', prereq: '중량 풀업 +30%+, 펄스 그립 슬로우 머슬업', caution: '전환 시 어깨 내회전 부하 주의', record: '', memo: '' },
+        { id: 'full_fl', name: '풀 프론트 레버 (Full Front Lever)', level: 6.0, range: '6', category: '당기기', status: 'target', desc: '두 다리를 모으고 곧게 펴서 머리부터 발끝까지 지면과 수평으로 버티는 대표 당기기 기술입니다.', prereq: '스트래들 FL 10초+, 중량 풀업 +50%+', caution: '어깨 후면·광배근 하부·코어 동시 잠금', record: '', memo: '' },
+
+        // --- 6 ~ 8단계+ ---
+        { id: 'chinup_mu_slow', name: '친업(리버스) 그립 머슬업 (그립 유지 + 슬로우)', level: 6.3, range: '6+', category: '복합', status: 'todo', desc: '언더핸드 그립 그대로 반동 없이 전환하고 리버스 딥스까지 통과하는 고난도 전환 기술입니다.', prereq: '스트릭트 머슬업, 리버스 그립 반동 머슬업', caution: '이두건·손목 관절 부담 극대화 → 철저한 점진 적응', record: '', memo: '' },
+        { id: 'one_arm_chinup', name: '한 팔 친업 / 뉴트럴 그립 한 팔 풀업', level: 6.7, range: '6.5~7', category: '당기기', status: 'todo', desc: '이두근 개입이 큰 언더핸드 또는 뉴트럴 그립으로 한 팔로 체중 전체를 끌어올립니다.', prereq: '중량 친업 +60~70%, 한 팔 네거티브 8초+', caution: '팔꿈치 건염·이두건 과부하 주의', record: '', memo: '' },
+        { id: 'one_arm_pullup', name: '한 팔 풀업 (오버핸드 정자세 / OAP)', level: 7.0, range: '7', category: '당기기', status: 'target', desc: '반동 없이 한 손 오버핸드 정자세로 체중 100%를 당겨 턱을 바 위로 넘기는 최상위 당기기입니다.', prereq: '한 팔 친업, 중량 풀업 +70%+', caution: '어깨 충돌 및 팔꿈치 내측 힘줄 회복 기간 충분히 확보', record: '', memo: '' },
+        { id: 'one_arm_hspu', name: '한 팔 물구나무 푸시업 (참고)', level: 7.8, range: '7~8+', category: '밀기', status: 'todo', desc: '한 팔 풀업에 대응하는 수직 밀기 최상위권 기술입니다.', prereq: '자유 HSPU, 한 팔 물구나무 버티기', caution: '어깨 관절·손목 극한 부하', record: '', memo: '' },
+        { id: 'full_planche', name: '풀 플란체 (Full Planche)', level: 8.0, range: '8', category: '밀기', status: 'target', desc: '팔을 완전히 편 채 두 다리를 모아 펴고 중력을 거슬러 몸 전체를 수평으로 띄웁니다.', prereq: '스트래들 플란체 10초+, 풀 백 레버', caution: '장기간(수년 단위) 힘줄·관절 적응 필수', record: '', memo: '최종 목표' },
+
+        // --- NEW 6종 & 8단계 이상 최상위권 ---
+        { id: 'fl_touch', name: '프론트 레버 터치 (Front Lever Touch)', level: 8.0, range: '7.5~8.5', category: '당기기', status: 'todo', tag: 'new6', desc: '풀 프론트 레버 자세에서 팔을 굽혀 복부/골반을 철봉에 붙인 채 정지하는 고난도 당기기입니다.', prereq: '풀 프론트 레버 10초+, 프론트 레버 풀업', caution: '펄스 그립 여부에 따라 난이도 편차 큼, 광배·이두 극한 수축', record: '', memo: '' },
+        { id: 'hefesto', name: '헤페스토 (Hefesto)', level: 8.5, range: '8+', category: '당기기', status: 'todo', desc: '철봉을 등 뒤에 두고 언더핸드 그립으로 몸을 끌어올려 딥스 자세까지 넘어가는 기술입니다.', prereq: '풀 백 레버, 코리안 딥스, 한 팔 친업', caution: '원위 이두건 파열 위험 최상급 → 극도로 보수적 접근', record: '', memo: '' },
+        { id: 'iron_cross', name: '아이언 크로스 (Iron Cross)', level: 8.8, range: '8.5~9', category: '복합', status: 'todo', tag: 'new6', desc: '체조 링에서 양팔을 좌우 수평(T자)으로 펴고 몸을 수직으로 버티는 상징적 체조 기술입니다.', prereq: '풀 백 레버, 링 서포트, 도르래/밴드 장기 보조 훈련', caution: '팔꿈치 내측 인대·이두건·대흉근 부착부 부상 위험 매우 높음', record: '', memo: '' },
+        { id: 'pushup_90', name: '90도 푸시업 (90 Degree Push-Up)', level: 9.0, range: '8.5~9.5', category: '밀기', status: 'todo', tag: 'new6', desc: '물구나무에서 플란체로 내렸다가 팔꿈치를 굽혀 지면 근처까지 수평 하강 후 다시 물구나무로 미는 기술입니다.', prereq: '풀 플란체, 자유 HSPU, 벤트 암 플란체', caution: '스트래들은 ~8단계, 다리 모은 풀 버전은 9~9.5단계. 전면 삼각근 극한 부하', record: '', memo: '' },
+        { id: 'maltese', name: '말티즈 (Maltese / 제비)', level: 9.8, range: '9.5~10', category: '밀기', status: 'todo', tag: 'new6', desc: '플란체보다 양팔을 훨씬 넓게 벌려 몸과 팔이 거의 같은 높이의 수평을 이루는 초고난도 체조 기술입니다.', prereq: '풀 플란체 10초+, 아이언 크로스', caution: '이두건·어깨 전방 관절낭 극한 장력, 링/바 단계별 보조 필수', record: '', memo: '' },
+        { id: 'sat', name: 'SAT (Straight Arm Touch / 바 빅토리안)', level: 10.0, range: '9.5~10.5', category: '당기기', status: 'todo', tag: 'new6', desc: '팔을 완전히 편 상태에서 몸통(가슴/복부)을 철봉 높이까지 수평으로 끌어올려 유지하는 기술입니다.', prereq: '풀 프론트 레버, 프론트 레버 터치, 빅토리안', caution: '언더핸드 펄스 vs 오버핸드 노펄스 편차 큼. 삼두 장두·광배·어깨 극한 부하', record: '', memo: '' },
+        { id: 'two_finger_planche', name: '투 핑거 플란체 (Two-Finger Planche)', level: 10.5, range: '10~11', category: '밀기', status: 'todo', tag: 'new6', desc: '양손에서 각각 두 손가락(보통 검지·중지 또는 엄지·검지)만으로 풀 플란체를 버티는 극한 기술입니다.', prereq: '완벽한 풀 플란체, 수년간의 손가락 건·인대 단련', caution: '손가락 활차(풀리)·관절 부상 위험 극심 → 장기 로드맵·비교 참고용 권장', record: '', memo: '' },
+      ];
+
+      // =========================================================
+      // 2. 상태 및 아이콘 상수
+      // =========================================================
+      const STATUS_META = {
+        done: { label: '달성 완료', short: '완료', icon: '✅', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30', color: '#10b981', order: 0 },
+        progress: { label: '진행중', short: '진행', icon: '🔥', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30', color: '#f59e0b', order: 1 },
+        target: { label: '도전 목표', short: '목표', icon: '🎯', badgeClass: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30', color: '#6366f1', order: 2 },
+        todo: { label: '미도전', short: '대기', icon: '⬜', badgeClass: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20', color: '#64748b', order: 3 },
+      };
+
+      const CATEGORY_LIST = ['all', '당기기', '밀기', '복합', '코어', '하체', '밸런스', 'new6', 'new5'];
+
+      const BRAND_ICONS = {
+        bar: { label: '철봉', svg: '<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M6 10v4m12-4v4M9 6h6m-4 12h2"/></svg>' },
+        rings: { label: '체조 링', svg: '<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M8 3v8m8-8v8"/><circle cx="8" cy="15" r="3.5"/><circle cx="16" cy="15" r="3.5"/></svg>' },
+        flame: { label: '불꽃', svg: '<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3c.5 3.5-2.5 5-2.5 8a3.5 3.5 0 007 0c0-2-1-3.5-1-5 2.5 1.5 4.5 4.2 4.5 7.5A7 7 0 015 13.5C5 9 8.5 6 12 3z"/></svg>' },
+        bolt: { label: '번개', svg: '<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>' },
+        crown: { label: '왕관', svg: '<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l2-9 5 4 2-6 2 6 5-4 2 9H3z"/></svg>' },
+        trophy: { label: '트로피', svg: '<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4M6 4h12v5a6 6 0 01-12 0V4zm0 2H4a2 2 0 000 4h2m12-4h2a2 2 0 010 4h-2"/></svg>' },
+      };
+
+      const BRAND_GRADIENTS = {
+        indigo: 'from-sky-500 via-indigo-500 to-rose-500',
+        emerald: 'from-teal-400 via-emerald-500 to-cyan-600',
+        amber: 'from-amber-400 via-orange-500 to-rose-500',
+        violet: 'from-fuchsia-500 via-purple-600 to-indigo-600',
+        slate: 'from-slate-600 via-slate-700 to-slate-900',
+      };
+
+      const TIERS = [
+        { id: 't1', title: '입문 · 기초 (0.5 ~ 2.5단계)', min: 0, max: 2.5, accent: 'border-l-emerald-500', pill: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+        { id: 't2', title: '초중급 · 전환 입문 (2.6 ~ 4.0단계)', min: 2.51, max: 4.0, accent: 'border-l-sky-500', pill: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+        { id: 't3', title: '중상급 · 스태틱 본격 (4.1 ~ 5.5단계)', min: 4.01, max: 5.5, accent: 'border-l-indigo-500', pill: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' },
+        { id: 't4', title: '고급 · 풀 레버 & 편측 (5.6 ~ 8.0단계)', min: 5.51, max: 8.0, accent: 'border-l-purple-500', pill: 'bg-purple-500/15 text-purple-700 dark:text-purple-300' },
+        { id: 't5', title: '최상위 익스트림 (8.1 ~ 11단계+)', min: 8.01, max: 99, accent: 'border-l-rose-500', pill: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' },
+      ];
+
+      let moves = [];
+      let state = {
+        view: 'table',
+        category: 'all',
+        status: 'all',
+        sort: 'level_asc',
+        query: '',
+        selectedId: null,
+        brandIcon: 'bar',
+        brandGradient: 'indigo',
+        theme: 'dark',
+      };
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // =========================================================
+      // 3. 저장소 병합 및 유틸리티
+      // =========================================================
+      function cloneInitialMoves() {
+        return INITIAL_MOVES.map((m) => ({ ...m }));
+      }
+
+      function mergeWithInitialMoves(savedMoves) {
+        if (!Array.isArray(savedMoves)) return cloneInitialMoves();
+        const savedMap = new Map();
+        savedMoves.forEach((m) => {
+          if (m && m.id) savedMap.set(m.id, m);
+        });
+
+        // 기본 59종 유지 + 저장된 상태/기록/메모 우선 적용
+        const merged = INITIAL_MOVES.map((base) => {
+          const prev = savedMap.get(base.id);
+          if (!prev) return { ...base };
+          return {
+            ...base,
+            status: STATUS_META[prev.status] ? prev.status : base.status,
+            record: typeof prev.record === 'string' ? prev.record : base.record,
+            memo: typeof prev.memo === 'string' ? prev.memo : base.memo,
+          };
+        });
+
+        // 사용자가 직접 추가한 커스텀 동작 유지
+        const baseIds = new Set(INITIAL_MOVES.map((b) => b.id));
+        savedMoves.forEach((m) => {
+          if (m && m.id && !baseIds.has(m.id)) {
+            merged.push({ ...m, isCustom: true });
+          }
+        });
+        return merged;
+      }
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            moves = cloneInitialMoves();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          moves = mergeWithInitialMoves(parsed.moves);
+          if (parsed.theme === 'light' || parsed.theme === 'dark') state.theme = parsed.theme;
+          if (parsed.brandIcon && BRAND_ICONS[parsed.brandIcon]) state.brandIcon = parsed.brandIcon;
+          if (parsed.brandGradient && BRAND_GRADIENTS[parsed.brandGradient]) state.brandGradient = parsed.brandGradient;
+        } catch (err) {
+          console.warn('저장 데이터 로드 실패, 기본값 사용:', err);
+          moves = cloneInitialMoves();
+        }
+      }
+
+      function saveStorage() {
+        try {
+          const payload = {
+            version: 3,
+            updatedAt: Date.now(),
+            theme: state.theme,
+            brandIcon: state.brandIcon,
+            brandGradient: state.brandGradient,
+            moves,
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          console.warn('저장 실패:', err);
+        }
+      }
+
+      function applyTheme(theme) {
+        state.theme = theme === 'light' ? 'light' : 'dark';
+        if (state.theme === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getLevelPillClass(level) {
+        if (level <= 2.5) return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25';
+        if (level <= 4.0) return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/25';
+        if (level <= 5.5) return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25';
+        if (level <= 8.0) return 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/25';
+        return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30';
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100', 'translate-y-0');
+          el.classList.add('opacity-0', 'translate-y-2');
+        }, 2300);
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onOk;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      // =========================================================
+      // 4. 필터링 & 정렬
+      // =========================================================
+      function getFilteredMoves() {
+        const q = state.query.trim().toLowerCase();
+        const filtered = moves.filter((m) => {
+          if (state.category === 'new6' && m.tag !== 'new6') return false;
+          if (state.category === 'new5' && m.tag !== 'new5') return false;
+          if (state.category !== 'all' && state.category !== 'new6' && state.category !== 'new5' && m.category !== state.category) {
+            return false;
+          }
+          if (state.status !== 'all' && m.status !== state.status) return false;
+          if (q) {
+            const hay = `${m.name} ${m.category} ${m.desc} ${m.record || ''} ${m.memo || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (state.sort === 'level_asc') return a.level - b.level || a.name.localeCompare(b.name, 'ko');
+          if (state.sort === 'level_desc') return b.level - a.level || a.name.localeCompare(b.name, 'ko');
+          if (state.sort === 'status') {
+            return STATUS_META[a.status].order - STATUS_META[b.status].order || a.level - b.level;
+          }
+          return a.name.localeCompare(b.name, 'ko');
+        });
+
+        return filtered;
+      }
+
+      // =========================================================
+      // 5. UI 렌더링 함수들
+      // =========================================================
+      function updateElapsedBadge() {
+        const el = document.getElementById('elapsed-badge');
+        if (!el) return;
+        const start = new Date(2026, 10, 1); // 2026-11-01 목표 시작일
+        const now = new Date();
+        const diffDays = Math.max(1, Math.floor((now - start) / (1000 * 60 * 60 * 24)) + 1);
+        el.textContent = `D+${diffDays}`;
+      }
+
+      function renderBrandIcon() {
+        const btn = document.getElementById('brand-icon-btn');
+        const svgWrap = document.getElementById('brand-icon-svg');
+        if (!btn || !svgWrap) return;
+        const grad = BRAND_GRADIENTS[state.brandGradient] || BRAND_GRADIENTS.indigo;
+        const icon = BRAND_ICONS[state.brandIcon] || BRAND_ICONS.bar;
+        btn.className = `w-10 h-10 rounded-xl bg-gradient-to-br ${grad} flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0 hover:scale-105 active:scale-95 transition cursor-pointer`;
+        svgWrap.innerHTML = icon.svg;
+      }
+
+      function renderIconPicker() {
+        const iconGrid = document.getElementById('icon-picker-grid');
+        const gradGrid = document.getElementById('gradient-picker-grid');
+        if (!iconGrid || !gradGrid) return;
+        const grad = BRAND_GRADIENTS[state.brandGradient] || BRAND_GRADIENTS.indigo;
+
+        iconGrid.innerHTML = Object.keys(BRAND_ICONS)
+          .map((key) => {
+            const active = state.brandIcon === key;
+            return `
+              <button type="button" data-pick-icon="${key}" title="${BRAND_ICONS[key].label}" class="h-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                active
+                  ? `bg-gradient-to-br ${grad} ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900`
+                  : 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 opacity-85'
+              }">
+                ${BRAND_ICONS[key].svg}
+              </button>
+            `;
+          })
+          .join('');
+
+        gradGrid.innerHTML = Object.keys(BRAND_GRADIENTS)
+          .map((key) => {
+            const active = state.brandGradient === key;
+            return `
+              <button type="button" data-pick-grad="${key}" class="w-7 h-7 rounded-full bg-gradient-to-br ${BRAND_GRADIENTS[key]} transition cursor-pointer ${
+                active ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : 'opacity-75 hover:opacity-100'
+              }"></button>
+            `;
+          })
+          .join('');
+      }
+
+      function renderStats() {
+        const total = moves.length;
+        const doneMoves = moves.filter((m) => m.status === 'done');
+        const progressCount = moves.filter((m) => m.status === 'progress').length;
+        const targetCount = moves.filter((m) => m.status === 'target').length;
+        const pct = total ? Math.round((doneMoves.length / total) * 100) : 0;
+
+        document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-done').textContent = doneMoves.length;
+        document.getElementById('stat-done-pct').textContent = `${pct}%`;
+        document.getElementById('stat-progress').textContent = progressCount;
+        document.getElementById('stat-target').textContent = targetCount;
+        document.getElementById('stat-progress-bar').style.width = `${pct}%`;
+
+        if (doneMoves.length > 0) {
+          const best = doneMoves.reduce((a, b) => (b.level > a.level ? b : a), doneMoves[0]);
+          document.getElementById('stat-max-done').textContent = `최고: ${best.name.split('(')[0].trim()} (${best.level}단계)`;
+        } else {
+          document.getElementById('stat-max-done').textContent = '최고 달성: 아직 없음';
+        }
+      }
+
+      function renderNew6Cards() {
+        const wrap = document.getElementById('new6-cards');
+        const list = moves.filter((m) => m.tag === 'new6').sort((a, b) => a.level - b.level);
+        wrap.innerHTML = list
+          .map((m) => {
+            const meta = STATUS_META[m.status];
+            return `
+              <button type="button" data-open-detail="${m.id}" class="min-w-[155px] sm:min-w-[172px] text-left p-3 rounded-xl bg-white/90 dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-700/80 hover:border-rose-400/70 transition shrink-0 cursor-pointer shadow-sm">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300">${escapeHtml(m.range)}단계</span>
+                  <span class="text-xs">${meta.icon}</span>
+                </div>
+                <div class="text-xs font-extrabold truncate">${escapeHtml(m.name.split('(')[0].trim())}</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(m.category)} · 클릭해 상세보기</div>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      function renderCategoryChips() {
+        const container = document.getElementById('category-chips');
+        const labels = {
+          all: '전체',
+          당기기: '당기기',
+          밀기: '밀기',
+          복합: '복합',
+          코어: '코어',
+          하체: '하체',
+          밸런스: '밸런스',
+          new6: '🔥 NEW 최상위 6종',
+          new5: '✨ NEW 5단계↓ 15종',
+        };
+
+        container.innerHTML = CATEGORY_LIST.map((cat) => {
+          const active = state.category === cat;
+          let count = 0;
+          if (cat === 'all') count = moves.length;
+          else if (cat === 'new6') count = moves.filter((m) => m.tag === 'new6').length;
+          else if (cat === 'new5') count = moves.filter((m) => m.tag === 'new5').length;
+          else count = moves.filter((m) => m.category === cat).length;
+
+          const activeStyle =
+            cat === 'new6'
+              ? 'bg-rose-600 text-white border-rose-600'
+              : cat === 'new5'
+              ? 'bg-sky-600 text-white border-sky-600'
+              : 'bg-indigo-600 text-white border-indigo-600';
+
+          return `
+            <button type="button" data-cat="${cat}" class="px-3 py-1.5 rounded-full text-[11px] font-bold border transition shrink-0 cursor-pointer ${
+              active
+                ? activeStyle
+                : 'bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-400'
+            }">
+              ${labels[cat]} <span class="opacity-75 ml-0.5">${count}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderViewTabs() {
+        document.querySelectorAll('.view-tab').forEach((btn) => {
+          const active = btn.dataset.view === state.view;
+          btn.className = `view-tab flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+            active
+              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-300 shadow-sm'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          }`;
+        });
+
+        document.getElementById('view-table').classList.toggle('hidden', state.view !== 'table');
+        document.getElementById('view-tier').classList.toggle('hidden', state.view !== 'tier');
+        document.getElementById('view-chart').classList.toggle('hidden', state.view !== 'chart');
+      }
+
+      function getTagBadgeHtml(tag, isCustom) {
+        if (tag === 'new6') {
+          return '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 ml-1">NEW 6</span>';
+        }
+        if (tag === 'new5') {
+          return '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-300 ml-1">NEW 5↓</span>';
+        }
+        if (isCustom) {
+          return '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 ml-1">MY</span>';
+        }
+        return '';
+      }
+
+      function renderTableAndCards() {
+        const list = getFilteredMoves();
+        document.getElementById('result-count').textContent = `${list.length}개 동작 표시 중 (전체 ${moves.length}개)`;
+
+        const emptyEl = document.getElementById('empty-state');
+        const mobileList = document.getElementById('mobile-card-list');
+        const tbody = document.getElementById('desktop-table-body');
+
+        if (list.length === 0) {
+          emptyEl.classList.remove('hidden');
+          mobileList.innerHTML = '';
+          tbody.innerHTML = '';
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        // 1) 모바일 반응형 카드 리스트
+        mobileList.innerHTML = list
+          .map((m) => {
+            const meta = STATUS_META[m.status];
+            return `
+              <div data-open-detail="${m.id}" class="p-3.5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 active:scale-[0.99] transition shadow-sm cursor-pointer">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${getLevelPillClass(m.level)}">${escapeHtml(m.range)}단계</span>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.category)}</span>
+                      ${getTagBadgeHtml(m.tag, m.isCustom)}
+                    </div>
+                    <h4 class="text-sm font-extrabold mt-1.5 leading-snug">${escapeHtml(m.name)}</h4>
+                  </div>
+                  <select data-quick-status="${m.id}" onclick="event.stopPropagation()" class="shrink-0 text-[11px] font-bold px-2 py-1.5 rounded-xl border outline-none cursor-pointer ${meta.badgeClass} bg-transparent">
+                    <option value="done" ${m.status === 'done' ? 'selected' : ''}>✅ 완료</option>
+                    <option value="progress" ${m.status === 'progress' ? 'selected' : ''}>🔥 진행</option>
+                    <option value="target" ${m.status === 'target' ? 'selected' : ''}>🎯 목표</option>
+                    <option value="todo" ${m.status === 'todo' ? 'selected' : ''}>⬜ 대기</option>
+                  </select>
+                </div>
+                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(m.desc)}</p>
+                ${
+                  m.record || m.memo
+                    ? `<div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-2 text-[11px] text-indigo-600 dark:text-indigo-300 font-semibold truncate">
+                        <span>📝 ${escapeHtml(m.record || m.memo)}</span>
+                      </div>`
+                    : ''
+                }
+              </div>
+            `;
+          })
+          .join('');
+
+        // 2) 데스크톱/태블릿 테이블
+        tbody.innerHTML = list
+          .map((m) => {
+            const meta = STATUS_META[m.status];
+            return `
+              <tr data-open-detail="${m.id}" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer">
+                <td class="py-3 px-4 align-top">
+                  <span class="inline-block text-[11px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ${getLevelPillClass(m.level)}">${escapeHtml(m.range)}단계</span>
+                </td>
+                <td class="py-3 px-4 align-top">
+                  <div class="font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    ${escapeHtml(m.name)}${getTagBadgeHtml(m.tag, m.isCustom)}
+                  </div>
+                  ${m.record ? `<div class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 mt-0.5">기록: ${escapeHtml(m.record)}</div>` : ''}
+                </td>
+                <td class="py-3 px-3 align-top">
+                  <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(m.category)}</span>
+                </td>
+                <td class="py-3 px-4 align-top text-xs text-slate-500 dark:text-slate-400 max-w-md leading-relaxed">
+                  ${escapeHtml(m.desc)}
+                </td>
+                <td class="py-3 px-4 align-top text-right">
+                  <select data-quick-status="${m.id}" onclick="event.stopPropagation()" class="text-xs font-bold px-2.5 py-1.5 rounded-xl border outline-none cursor-pointer ${meta.badgeClass} bg-transparent">
+                    <option value="done" ${m.status === 'done' ? 'selected' : ''}>✅ 달성 완료</option>
+                    <option value="progress" ${m.status === 'progress' ? 'selected' : ''}>🔥 진행중</option>
+                    <option value="target" ${m.status === 'target' ? 'selected' : ''}>🎯 도전 목표</option>
+                    <option value="todo" ${m.status === 'todo' ? 'selected' : ''}>⬜ 미도전</option>
+                  </select>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function renderTierBoard() {
+        const list = getFilteredMoves();
+        const container = document.getElementById('view-tier');
+
+        container.innerHTML = TIERS.map((tier) => {
+          const items = list.filter((m) => m.level >= tier.min && m.level <= tier.max).sort((a, b) => a.level - b.level);
+          const doneCnt = items.filter((m) => m.status === 'done').length;
+
+          return `
+            <div class="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800/90 border-l-4 ${tier.accent} p-4 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-xs sm:text-sm font-extrabold">${tier.title}</h3>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${tier.pill}">${doneCnt} / ${items.length} 완료</span>
+              </div>
+              ${
+                items.length === 0
+                  ? '<p class="text-xs text-slate-400 py-2">표시할 동작이 없습니다.</p>'
+                  : `<div class="flex flex-wrap gap-2">
+                      ${items
+                        .map((m) => {
+                          const meta = STATUS_META[m.status];
+                          return `
+                            <button type="button" data-open-detail="${m.id}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition hover:scale-[1.02] cursor-pointer ${meta.badgeClass}">
+                              <span>${meta.icon}</span>
+                              <span>${escapeHtml(m.name.split('(')[0].trim())}</span>
+                              <span class="opacity-70 text-[10px]">${m.level}</span>
+                            </button>
+                          `;
+                        })
+                        .join('')}
+                    </div>`
+              }
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderCharts() {
+        renderCategoryStats();
+        const wrap = document.getElementById('d3-chart-wrap');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+
+        if (typeof d3 === 'undefined') {
+          wrap.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">차트 라이브러리를 불러오는 중입니다.</p>';
+          return;
+        }
+
+        const list = getFilteredMoves();
+        const width = Math.max(300, wrap.clientWidth || 640);
+        const height = width < 480 ? 270 : 310;
+        const margin = { top: 20, right: 18, bottom: 38, left: 54 };
+        const categories = ['당기기', '밀기', '복합', '코어', '하체', '밸런스'];
+
+        const svg = d3
+          .select(wrap)
+          .append('svg')
+          .attr('width', width)
+          .attr('height', height)
+          .attr('class', 'select-none');
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const axisColor = isDark ? '#94a3b8' : '#64748b';
+        const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+
+        const x = d3.scaleLinear().domain([0, 11.2]).range([margin.left, width - margin.right]);
+        const y = d3.scalePoint().domain(categories).range([margin.top + 8, height - margin.bottom - 8]).padding(0.4);
+
+        // 가로 그리드
+        svg
+          .selectAll('line.h-grid')
+          .data(categories)
+          .enter()
+          .append('line')
+          .attr('x1', margin.left)
+          .attr('x2', width - margin.right)
+          .attr('y1', (d) => y(d))
+          .attr('y2', (d) => y(d))
+          .attr('stroke', gridColor)
+          .attr('stroke-dasharray', '3,3');
+
+        // X축
+        svg
+          .append('g')
+          .attr('transform', `translate(0,${height - margin.bottom})`)
+          .call(d3.axisBottom(x).ticks(width < 480 ? 6 : 11).tickFormat((d) => `${d}`))
+          .call((g) => g.select('.domain').attr('stroke', gridColor))
+          .call((g) => g.selectAll('text').attr('fill', axisColor).attr('font-size', '10px'))
+          .call((g) => g.selectAll('line').attr('stroke', gridColor));
+
+        // Y축
+        svg
+          .append('g')
+          .attr('transform', `translate(${margin.left},0)`)
+          .call(d3.axisLeft(y).tickSize(0))
+          .call((g) => g.select('.domain').remove())
+          .call((g) => g.selectAll('text').attr('fill', axisColor).attr('font-size', '11px').attr('font-weight', '700'));
+
+        // 동일 좌표 겹침 방지용 미세 지터 계산
+        const seen = new Map();
+        const points = list.map((m) => {
+          const key = `${m.category}_${m.level.toFixed(1)}`;
+          const idx = seen.get(key) || 0;
+          seen.set(key, idx + 1);
+          const jitterY = idx === 0 ? 0 : (idx % 2 === 1 ? -1 : 1) * Math.ceil(idx / 2) * 5.5;
+          return { ...m, cx: x(m.level), cy: (y(m.category) || height / 2) + jitterY };
+        });
+
+        svg
+          .selectAll('circle.move-dot')
+          .data(points)
+          .enter()
+          .append('circle')
+          .attr('class', 'move-dot cursor-pointer transition-opacity')
+          .attr('cx', (d) => d.cx)
+          .attr('cy', (d) => d.cy)
+          .attr('r', (d) => (d.tag === 'new6' ? 6.5 : 5.2))
+          .attr('fill', (d) => {
+            if (d.status === 'done') return '#10b981';
+            if (d.status === 'progress') return '#f59e0b';
+            if (d.tag === 'new6') return '#f43f5e';
+            if (d.tag === 'new5') return '#38bdf8';
+            if (d.status === 'target') return '#6366f1';
+            return '#64748b';
+          })
+          .attr('stroke', isDark ? '#090d16' : '#ffffff')
+          .attr('stroke-width', 1.5)
+          .on('click', (_, d) => openDetailModal(d.id))
+          .append('title')
+          .text((d) => `${d.name} (${d.range}단계 · ${STATUS_META[d.status].label})`);
+      }
+
+      function renderCategoryStats() {
+        const grid = document.getElementById('category-stats-grid');
+        const cats = ['당기기', '밀기', '복합', '코어', '하체', '밸런스'];
+        grid.innerHTML = cats
+          .map((cat) => {
+            const sub = moves.filter((m) => m.category === cat);
+            const done = sub.filter((m) => m.status === 'done').length;
+            const prog = sub.filter((m) => m.status === 'progress').length;
+            const pct = sub.length ? Math.round((done / sub.length) * 100) : 0;
+            return `
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                  <span>${cat}</span>
+                  <span class="text-emerald-600 dark:text-emerald-400">${done} / ${sub.length} (${pct}%)</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-indigo-500 transition-all duration-500" style="width:${pct}%"></div>
+                </div>
+                <div class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">진행중 ${prog}개 · 남은 동작 ${sub.length - done}개</div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderAll() {
+        renderStats();
+        renderNew6Cards();
+        renderCategoryChips();
+        renderViewTabs();
+        renderTableAndCards();
+        if (state.view === 'tier') renderTierBoard();
+        if (state.view === 'chart') renderCharts();
+      }
+
+      // =========================================================
+      // 6. 모달 제어 (상세 / 추가 / 백업)
+      // =========================================================
+      function openDetailModal(id) {
+        const m = moves.find((item) => item.id === id);
+        if (!m) return;
+        state.selectedId = id;
+
+        const levelBadge = document.getElementById('detail-level-badge');
+        levelBadge.className = `text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${getLevelPillClass(m.level)}`;
+        levelBadge.textContent = `${m.range}단계 (${m.level})`;
+
+        document.getElementById('detail-cat-badge').textContent = m.category;
+        const tagBadge = document.getElementById('detail-tag-badge');
+        if (m.tag === 'new6') {
+          tagBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500 text-white';
+          tagBadge.textContent = 'NEW 최상위 6종';
+        } else if (m.tag === 'new5') {
+          tagBadge.className = 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-500 text-white';
+          tagBadge.textContent = 'NEW 5단계↓ 15종';
+        } else {
+          tagBadge.className = 'hidden';
+        }
+
+        document.getElementById('detail-title').textContent = m.name;
+        document.getElementById('detail-desc').textContent = m.desc || '설명이 없습니다.';
+        document.getElementById('detail-prereq').textContent = m.prereq || '기초 근력 및 관절 워밍업';
+        document.getElementById('detail-caution').textContent = m.caution || '관절 통증 시 즉시 중단하고 충분한 휴식을 취하세요.';
+        document.getElementById('detail-record-input').value = m.record || '';
+        document.getElementById('detail-memo-input').value = m.memo || '';
+
+        const delBtn = document.getElementById('btn-delete-custom');
+        delBtn.classList.toggle('hidden', !m.isCustom);
+
+        renderDetailStatusButtons(m.status);
+
+        const modal = document.getElementById('detail-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function renderDetailStatusButtons(activeStatus) {
+        const wrap = document.getElementById('detail-status-btns');
+        wrap.innerHTML = ['done', 'progress', 'target', 'todo']
+          .map((st) => {
+            const meta = STATUS_META[st];
+            const active = st === activeStatus;
+            return `
+              <button type="button" data-detail-status="${st}" class="py-2 px-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                active
+                  ? `${meta.badgeClass} ring-2 ring-indigo-500`
+                  : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+              }">
+                ${meta.icon} ${meta.short}
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      function closeDetailModal() {
+        const modal = document.getElementById('detail-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        state.selectedId = null;
+      }
+
+      function saveDetailModal() {
+        const m = moves.find((item) => item.id === state.selectedId);
+        if (!m) return closeDetailModal();
+        m.record = document.getElementById('detail-record-input').value.trim();
+        m.memo = document.getElementById('detail-memo-input').value.trim();
+        saveStorage();
+        renderAll();
+        closeDetailModal();
+        showToast('기록과 메모를 저장했습니다.');
+      }
+
+      // =========================================================
+      // 7. 클립보드 복사 (iFrame 안전한 execCommand 사용)
+      // =========================================================
+      function copySummaryText() {
+        const done = moves.filter((m) => m.status === 'done');
+        const prog = moves.filter((m) => m.status === 'progress');
+        const target = moves.filter((m) => m.status === 'target');
+        const text = [
+          `[맨몸운동 로드맵 현황] 전체 ${moves.length}종 중 ${done.length}종 달성 (${Math.round((done.length / moves.length) * 100)}%)`,
+          `✅ 달성 완료(${done.length}): ${done.map((m) => m.name.split('(')[0].trim()).join(', ')}`,
+          `🔥 진행중(${prog.length}): ${prog.map((m) => m.name.split('(')[0].trim()).join(', ')}`,
+          `🎯 주요 목표(${target.length}): ${target.map((m) => m.name.split('(')[0].trim()).join(', ')}`,
+        ].join('\n');
+
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('현재 운동 현황을 클립보드에 복사했습니다.');
+        } catch (err) {
+          showToast('복사에 실패했습니다.');
+        }
+      }
+
+      // =========================================================
+      // 8. 이벤트 바인딩
+      // =========================================================
+      function bindEvents() {
+        // 테마 전환
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+          applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+          saveStorage();
+          if (state.view === 'chart') renderCharts();
+        });
+
+        // 현황 복사
+        document.getElementById('btn-copy-summary').addEventListener('click', copySummaryText);
+
+        // 뷰 탭 전환
+        document.querySelectorAll('.view-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.view = btn.dataset.view;
+            renderViewTabs();
+            if (state.view === 'tier') renderTierBoard();
+            if (state.view === 'chart') renderCharts();
+          });
+        });
+
+        // NEW 6종 퀵 필터 버튼
+        document.getElementById('btn-filter-new6').addEventListener('click', () => {
+          state.category = 'new6';
+          state.view = 'table';
+          renderAll();
+          showToast('NEW 최상위 6종만 모아 표시합니다.');
+        });
+
+        // 검색 / 상태 / 정렬
+        document.getElementById('search-input').addEventListener('input', (e) => {
+          state.query = e.target.value;
+          renderTableAndCards();
+          if (state.view === 'tier') renderTierBoard();
+          if (state.view === 'chart') renderCharts();
+        });
+
+        document.getElementById('status-filter').addEventListener('change', (e) => {
+          state.status = e.target.value;
+          renderAll();
+        });
+
+        document.getElementById('sort-select').addEventListener('change', (e) => {
+          state.sort = e.target.value;
+          renderAll();
+        });
+
+        // 카테고리 칩 클릭
+        document.getElementById('category-chips').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-cat]');
+          if (!btn) return;
+          state.category = btn.dataset.cat;
+          renderAll();
+        });
+
+        // 필터 초기화
+        document.getElementById('btn-reset-filters').addEventListener('click', () => {
+          state.category = 'all';
+          state.status = 'all';
+          state.query = '';
+          document.getElementById('search-input').value = '';
+          document.getElementById('status-filter').value = 'all';
+          renderAll();
+        });
+
+        // 전역 위임: 상세 모달 열기 & 인라인 상태 변경
+        document.addEventListener('click', (e) => {
+          const trigger = e.target.closest('[data-open-detail]');
+          if (trigger && !e.target.closest('select')) {
+            openDetailModal(trigger.dataset.openDetail);
+          }
+        });
+
+        document.addEventListener('change', (e) => {
+          const sel = e.target.closest('select[data-quick-status]');
+          if (!sel) return;
+          const m = moves.find((item) => item.id === sel.dataset.quickStatus);
+          if (!m) return;
+          m.status = sel.value;
+          saveStorage();
+          renderAll();
+          showToast(`"${m.name.split('(')[0].trim()}" → ${STATUS_META[m.status].label}`);
+        });
+
+        // 상세 모달 이벤트
+        document.getElementById('btn-close-detail').addEventListener('click', closeDetailModal);
+        document.getElementById('detail-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'detail-modal') closeDetailModal();
+        });
+        document.getElementById('btn-save-detail').addEventListener('click', saveDetailModal);
+
+        document.getElementById('detail-status-btns').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-detail-status]');
+          if (!btn) return;
+          const m = moves.find((item) => item.id === state.selectedId);
+          if (!m) return;
+          m.status = btn.dataset.detailStatus;
+          renderDetailStatusButtons(m.status);
+          saveStorage();
+          renderAll();
+        });
+
+        document.getElementById('btn-delete-custom').addEventListener('click', () => {
+          const m = moves.find((item) => item.id === state.selectedId);
+          if (!m || !m.isCustom) return;
+          openConfirm('커스텀 동작 삭제', `"${m.name}" 동작을 목록에서 삭제할까요?`, () => {
+            moves = moves.filter((item) => item.id !== m.id);
+            saveStorage();
+            closeDetailModal();
+            renderAll();
+            showToast('동작을 삭제했습니다.');
+          });
+        });
+
+        // 커스텀 동작 추가 모달
+        const addModal = document.getElementById('add-modal');
+        const closeAdd = () => { addModal.classList.add('hidden'); addModal.classList.remove('flex'); };
+        document.getElementById('btn-open-add-modal').addEventListener('click', () => {
+          addModal.classList.remove('hidden');
+          addModal.classList.add('flex');
+        });
+        document.getElementById('btn-close-add').addEventListener('click', closeAdd);
+        document.getElementById('btn-cancel-add').addEventListener('click', closeAdd);
+        addModal.addEventListener('click', (e) => { if (e.target === addModal) closeAdd(); });
+
+        document.getElementById('add-move-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('add-name').value.trim();
+          const level = parseFloat(document.getElementById('add-level').value) || 5.0;
+          const category = document.getElementById('add-category').value;
+          const status = document.getElementById('add-status').value;
+          const desc = document.getElementById('add-desc').value.trim();
+          if (!name) return;
+
+          moves.push({
+            id: `custom_${Date.now()}`,
+            name,
+            level,
+            range: String(level),
+            category,
+            status,
+            desc: desc || '직접 추가한 맨몸운동 동작입니다.',
+            prereq: '개인 맞춤 선행 조건',
+            caution: '충분한 워밍업 후 점진적으로 진행하세요.',
+            record: '',
+            memo: '',
+            isCustom: true,
+          });
+          saveStorage();
+          e.target.reset();
+          closeAdd();
+          renderAll();
+          showToast(`"${name}" 동작을 추가했습니다.`);
+        });
+
+        // 백업 · 아이콘 · 공유 모달
+        const backupModal = document.getElementById('backup-modal');
+        const openBackup = () => {
+          renderIconPicker();
+          backupModal.classList.remove('hidden');
+          backupModal.classList.add('flex');
+        };
+        const closeBackup = () => { backupModal.classList.add('hidden'); backupModal.classList.remove('flex'); };
+        document.getElementById('btn-backup-modal').addEventListener('click', openBackup);
+        document.getElementById('brand-icon-btn').addEventListener('click', openBackup);
+        document.getElementById('btn-close-backup').addEventListener('click', closeBackup);
+        backupModal.addEventListener('click', (e) => { if (e.target === backupModal) closeBackup(); });
+
+        // 아이콘 & 컬러 선택
+        document.getElementById('icon-picker-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-pick-icon]');
+          if (!btn) return;
+          state.brandIcon = btn.dataset.pickIcon;
+          renderBrandIcon();
+          renderIconPicker();
+          saveStorage();
+          showToast(`아이콘을 "${BRAND_ICONS[state.brandIcon].label}"(으)로 변경했습니다.`);
+        });
+
+        document.getElementById('gradient-picker-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-pick-grad]');
+          if (!btn) return;
+          state.brandGradient = btn.dataset.pickGrad;
+          renderBrandIcon();
+          renderIconPicker();
+          saveStorage();
+          showToast('아이콘 색상을 변경했습니다.');
+        });
+
+        // JSON 백업 내보내기
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          try {
+            const payload = {
+              exportedAt: new Date().toISOString(),
+              theme: state.theme,
+              brandIcon: state.brandIcon,
+              brandGradient: state.brandGradient,
+              moves,
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `calisthenics-roadmap-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON 백업 파일을 다운로드했습니다.');
+          } catch (err) {
+            showToast('백업 저장에 실패했습니다.');
+          }
+        });
+
+        // JSON 백업 불러오기
+        document.getElementById('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              const importedMoves = Array.isArray(parsed) ? parsed : parsed.moves;
+              if (!Array.isArray(importedMoves)) throw new Error('형식 오류');
+              moves = mergeWithInitialMoves(importedMoves);
+              if (parsed.theme) applyTheme(parsed.theme);
+              if (parsed.brandIcon && BRAND_ICONS[parsed.brandIcon]) state.brandIcon = parsed.brandIcon;
+              if (parsed.brandGradient && BRAND_GRADIENTS[parsed.brandGradient]) state.brandGradient = parsed.brandGradient;
+              renderBrandIcon();
+              renderIconPicker();
+              saveStorage();
+              renderAll();
+              closeBackup();
+              showToast('백업 데이터를 불러왔습니다.');
+            } catch (err) {
+              showToast('올바른 JSON 백업 파일이 아닙니다.');
+            } finally {
+              e.target.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        // 전체 초기화
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+          openConfirm('데이터 초기화', '직접 수정한 기록과 커스텀 동작을 모두 기본 상태로 되돌릴까요?', () => {
+            moves = cloneInitialMoves();
+            state.brandIcon = 'bar';
+            state.brandGradient = 'indigo';
+            saveStorage();
+            renderBrandIcon();
+            renderIconPicker();
+            renderAll();
+            closeBackup();
+            showToast('기본 데이터로 초기화했습니다.');
+          });
+        });
+
+        // 확인 모달 버튼
+        document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          if (typeof confirmCallback === 'function') confirmCallback();
+          closeConfirm();
+        });
+
+        // 창 크기 변경 시 D3 차트 리사이즈
+        window.addEventListener('resize', () => {
+          if (state.view === 'chart') renderCharts();
+        });
+      }
+
+      // =========================================================
+      // 9. 앱 초기화
+      // =========================================================
+      function initApp() {
+        try {
+          loadStorage();
+          applyTheme(state.theme);
+          updateElapsedBadge();
+          renderBrandIcon();
+          renderIconPicker();
+          bindEvents();
+          renderAll();
+        } catch (err) {
+          console.error('초기화 오류:', err);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
